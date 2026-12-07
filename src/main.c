@@ -1,7 +1,10 @@
+#include "utils.h"
+#include "player.h"
+#include "map.h"
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
 #include <time.h>
+
 
 /* ============================================================
  * КОНСТАНТЫ (требование ЛР4: никаких «магических чисел»)
@@ -372,15 +375,45 @@ static void adventure(void) {
     int dist = 0;                 /* «дальность от дома» — пройдено карт */
     int need_portal = 0;          /* флаг: портал уже стоит на карте */
 
-    char **m = gen_map(h, w, &hx, &hy, need_portal);
-    if (!m) { printf("[!] Нет памяти.\n"); return; }
+static void print_menu(void) {
+    printf("\n===== Меню =====\n");
+    printf("[0] Выход\n");
+    printf("[1] Создать/пересоздать персонажа\n");
+    printf("[2] Карточка персонажа\n");
+    printf("[3] Часы\n");
+    printf("[4] Промотать время\n");
+    printf("[5] Положить предмет\n");
+    printf("[6] Выбросить предмет\n");
+    printf("[7] Поиск тяжестей\n");
+    printf("[8] Поиск по названию\n");
+    printf("[9] Записать в дневник\n");
+    printf("[10] Логи\n");
+    printf("[11] Отправиться в приключение\n");
+    printf("Выберите пункт: ");
+}
 
-    printf("\n=== Лес-кольцо (%dx%d) ===\n", w, h);
-    printf("W/A/S/D — шаг, Q — домой. Край телепортирует на другую сторону.\n");
+static void adventure(Player *player, int *day, int *hour) {
+    if (player == NULL) { printf("Сначала создайте персонажа.\n"); return; }
+
+    srand((unsigned)time(NULL));
+
+    int depth = 1;
+    int jumps = 0, dist = 0, need_portal = 0;
+    Map *map = map_create(depth);
+    if (!map) return;
+
+
+    player->x = map->width / 2;
+    player->y = map->height / 2;
+    map->tiles[player->y][player->x] = T_HERO;
+
+    printf("\n=== Приключение: лес-кольцо ===\n");
+    printf("W/A/S/D — шаг, Q — домой. Край телепортирует.\n");
     printf("После %d переходов через край появится портал P.\n\n", JUMPS_NEEDED);
 
     /* Игровой цикл: пока не нажали Q */
     while (1) {
+
         printf("\nДальность: %d | Переходов: %d\n", dist, jumps);
 
         /* Отрисовка карты */
@@ -388,6 +421,11 @@ static void adventure(void) {
             for (int x = 0; x < w; x++) putchar(m[y][x]);
             putchar('\n');
         }
+
+        printf("\nДальность: %d | Переходов: %d | День %d, %02d:00\n",
+               dist, jumps, *day, *hour);
+        map_print(map);
+
 
         /* Ввод направления */
         printf("Ход (W/A/S/D/Q): ");
@@ -403,17 +441,21 @@ static void adventure(void) {
         else if (c == 'q' || c == 'Q') { printf("Домой.\n"); break; }
         else { printf("Только W/A/S/D/Q.\n"); continue; }
 
+
         /* Пытаемся шагнуть. Возможные исходы:
          *  -1 — препятствие (стоим на месте);
          *   0 — обычный шаг;
          *   1 — встали на портал P. */
         int r = step(m, h, w, &hx, &hy, dx, dy, &jumps);
+
+        int r = map_step(map, player, dx, dy, &jumps);
+
         if (r == -1) { printf("Препятствие.\n"); continue; }
 
         /* ВАРИАНТ 5: после JUMPS_NEEDED переходов через край
          * на карте появляется портал P в случайном пустом месте. */
         if (jumps >= JUMPS_NEEDED && !need_portal) {
-            if (put_random(m, h, w, T_PORTAL)) {
+            if (put_random_public(map, T_PORTAL)) {
                 need_portal = 1;
                 printf("\n>>> Открылся портал P!\n");
             }
@@ -426,6 +468,7 @@ static void adventure(void) {
          *   - счётчик переходов и флаг портала сбрасываются. */
         if (r == 1) {
             printf("\n>>> Портал! Новая локация...\n");
+
             free_map(m, h);       /* ОБЯЗАТЕЛЬНО освобождаем старую карту */
             dist++;               /* «дальность от дома» растёт */
             jumps = 0;            /* новый счётчик для новой карты */
@@ -463,12 +506,38 @@ int main(void) {
 
     /* Главный цикл: программа продолжает работать после каждого действия
      * и возвращает в меню (требование ЛР4). */
+
+            map_destroy(map);
+            dist++; jumps = 0; need_portal = 0;
+            depth++;
+            map = map_create(depth);
+            if (!map) { printf("[!] Нет памяти.\n"); return; }
+            player->x = map->width / 2;
+            player->y = map->height / 2;
+            map->tiles[player->y][player->x] = T_HERO;
+            printf("=== Новый участок (глубина %d) ===\n", depth);
+        }
+    }
+
+    map_destroy(map);
+    printf("Карта освобождена.\n");
+}
+
+int main(void) {
+    Player *player = NULL;
+    int day = START_DAY, hour = START_HOUR;
+    int choice = -1;
+
+    load_item_names();
+
+
     do {
-        print_menu(farmer_name);
+        print_menu();
         if (scanf("%d", &choice) != 1) { clear_input(); choice = -1; continue; }
         clear_input();
 
         switch (choice) {
+
             case 0: printf("Выход.\n"); break;
             case 1: show_clock(current_day, current_hour); break;
             case 2: pass_time(&current_day, &current_hour); break;
@@ -480,9 +549,38 @@ int main(void) {
             case 8: write_diary(farmer_name, current_day, current_hour, inventory); break;
             case 9: variant_process_logs(); break;
             case 10: adventure(); break;   /* ЛР4 — приключение «Лес-кольцо» */
+
+            case 0:
+                printf("Выход.\n");
+                break;
+            case 1: {
+                if (player != NULL) {
+                    int confirm = 0;
+                    if (!read_int("Удалить старого персонажа? (1 — да, 0 — нет): ",
+                                  0, 1, &confirm) || !confirm) {
+                        printf("Отмена.\n");
+                        break;
+                    }
+                    player_destroy(player);
+                }
+                player = player_create();
+                break;
+            }
+            case 2: player_print(player); break;
+            case 3: show_clock(day, hour); break;
+            case 4: pass_time(&day, &hour); break;
+            case 5: player_put_item(player); break;
+            case 6: player_drop_item(player); break;
+            case 7: player_search_heavy(player); break;
+            case 8: player_find_by_name(player); break;
+            case 9: player_write_diary(player, day, hour); break;
+            case 10: variant_process_logs(); break;
+            case 11: adventure(player, &day, &hour); break;
+
             default: printf("Неверный пункт.\n"); break;
         }
     } while (choice != 0);
 
+    if (player != NULL) player_destroy(player);
     return 0;
 }

@@ -3,6 +3,7 @@
 
 #include "utils.h"
 
+
 /* ============================================================
  * МОДУЛЬ PLAYER (ЛР5)
  * Назначение: структура игрока, управление статами и инвентарём.
@@ -71,3 +72,25 @@ int player_can_adventure(const struct Player *p, int hour);
 void player_print_hud(const struct Player *p, int floor_num, int hour);
 
 #endif
+
+typedef struct Player {
+    char name[MAX_NAME_LEN];
+    int  inventory[INVENTORY_SIZE];
+} Player;
+
+/* Жизненный цикл */
+Player *player_create(void);
+void    player_destroy(Player *p);
+void    player_print(const Player *p);
+
+/* Инвентарь */
+void player_put_item(Player *p);
+void player_drop_item(Player *p);
+void player_search_heavy(const Player *p);
+void player_find_by_name(const Player *p);
+
+/* Дневник */
+void player_write_diary(const Player *p, int day, int hour);
+
+#endif /* PLAYER_H */
+
