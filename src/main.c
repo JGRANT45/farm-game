@@ -8,34 +8,21 @@
 #include "map.h"
 #include "biome.h"
 
-/* ============================================================
- * Игровое состояние (ЛР5: вместо глобальных переменных).
- * Все данные о мире хранятся здесь и передаются по указателю.
- * ============================================================ */
+/* Игровое состояние (вместо глобальных переменных) */
 typedef struct {
-    struct Player *player;   /* указатель на персонажа, изначально NULL */
-    int day;                 /* текущий день */
-    int hour;                /* текущий час */
+    struct Player *player;
+    int day;
+    int hour;
 } GameState;
 
-/* Пункты меню — enum (требование ЛР5) */
+/* Пункты меню */
 enum MenuItem {
     MENU_EXIT = 0,
-    MENU_CREATE_PLAYER,   /* 1 */
-    MENU_CARD,            /* 2 */
-    MENU_CLOCK,           /* 3 */
-    MENU_WAIT,            /* 4 */
-    MENU_REST,            /* 5 */
-    MENU_PUT_ITEM,        /* 6 */
-    MENU_DROP_ITEM,       /* 7 */
-    MENU_SEARCH_HEAVY,    /* 8 */
-    MENU_FIND_BY_NAME,    /* 9 */
-    MENU_DIARY,           /* 10 */
-    MENU_LOGS,            /* 11 */
-    MENU_ADVENTURE        /* 12 */
+    MENU_CREATE_PLAYER, MENU_CARD, MENU_CLOCK, MENU_WAIT, MENU_REST,
+    MENU_PUT_ITEM, MENU_DROP_ITEM, MENU_SEARCH_HEAVY, MENU_FIND_BY_NAME,
+    MENU_DIARY, MENU_LOGS, MENU_ADVENTURE, MENU_SELL_MAPS
 };
 
-/* Печать меню */
 static void print_menu(void) {
     printf("\n===== Весёлый фермер (ЛР5) =====\n");
     printf("[1] Создать / пересоздать персонажа\n");
@@ -50,12 +37,11 @@ static void print_menu(void) {
     printf("[10] Записать в дневник\n");
     printf("[11] Логи\n");
     printf("[12] Приключение\n");
+    printf("[13] Продать карты\n");
     printf("[0] Выход\n");
     printf("Выберите пункт: ");
 }
 
-/* Проверка на существование героя (требование ЛР5):
- * используется во всех пунктах, где логически нужен персонаж. */
 static int require_player(struct Player *p) {
     if (p == NULL) {
         printf("[!] Сначала создайте персонажа (пункт 1).\n");
@@ -64,14 +50,97 @@ static int require_player(struct Player *p) {
     return 1;
 }
 
+static void adventure(GameState *gs, const char item_names[MAX_ITEMS][MAX_NAME_LEN]) {
+    if (!player_can_adventure(gs->player, gs->hour)) return;
+
+    int floor_num = 1;
+    enum Biome biome = biome_random();
+    struct Map *m = map_create(biome, floor_num);
+    if (!m) return;
+
+    int hx = m->width / 2, hy = m->height / 2;
+    m->grid[hy][hx] = T_HERO;
+
+    printf("\n=== Приключение! Биом: %s ===\n", biome_get_params(biome)->name);
+    int running = 1;
+    while (running) {
+        player_print_hud(gs->player, floor_num, gs->hour);
+        map_render(m);
+
+        printf("Ход (W/A/S/D/M — карта, Q — выход): ");
+        char c;
+        if (scanf(" %c", &c) != 1) { clear_input(); continue; }
+        clear_input();
+
+        int dx = 0, dy = 0;
+        if (c == 'w' || c == 'W') dy = -1;
+        else if (c == 's' || c == 'S') dy = 1;
+        else if (c == 'a' || c == 'A') dx = -1;
+        else if (c == 'd' || c == 'D') dx = 1;
+        else if (c == 'q' || c == 'Q') {
+            if (m->camp_x == hx && m->camp_y == hy) {
+                printf("Штатное возвращение домой.\n");
+                running = 0;
+            } else printf("Выход только из лагеря ^.\n");
+            continue;
+        } else if (c == 'm' || c == 'M') {
+            /* Вариант 6: зарисовать этаж за 5 стамины */
+            if (gs->player->stamina < 5) {
+                printf("[!] Нужно 5 стамины.\n");
+            } else if (m->map_drawn) {
+                printf("[!] Этаж уже зарисован.\n");
+            } else {
+                gs->player->stamina -= 5;
+                gs->player->maps_drawn++;
+                m->map_drawn = 1;
+                printf(">>> Этаж зарисован! Всего карт: %d\n", gs->player->maps_drawn);
+            }
+            continue;
+        } else { printf("Только W/A/S/D/M/Q.\n"); continue; }
+
+        int r = map_step(m, &hx, &hy, dx, dy);
+        if (r == -1) { printf("Препятствие.\n"); continue; }
+
+        const BiomeParams *bp = biome_get_params(m->biome);
+        int cost = bp->stamina_per_step;
+
+        if (r == 1) {
+            gs->player->stamina -= 5;
+            pass_time(&gs->day, &gs->hour, 1);
+            int reward = 10 * floor_num * bp->gold_multiplier;
+            gs->player->gold += reward;
+            printf(">>> Этаж %d! +%d золота (биом x%d).\n",
+                   floor_num + 1, reward, bp->gold_multiplier);
+
+            map_free(m);
+            floor_num++;
+            biome = biome_random();
+            m = map_create(biome, floor_num);
+            if (!m) return;
+            hx = m->width / 2; hy = m->height / 2;
+            m->grid[hy][hx] = T_HERO;
+            printf("=== Новый этаж %d, биом: %s ===\n",
+                   floor_num, biome_get_params(biome)->name);
+        } else {
+            gs->player->stamina -= cost;
+            if (cost > 1) printf("(Биом '%s': -%d стамины)\n", bp->name, cost);
+        }
+
+        if (gs->player->stamina <= 0 || gs->hour == NIGHT_HOUR) {
+            printf("\n[!] Эвакуация!\n");
+            int lost = gs->player->gold / 2;
+            gs->player->gold -= lost;
+            printf("Забрали %d золота. Осталось: %d\n", lost, gs->player->gold);
+            gs->player->stamina = 0;
+            running = 0;
+        }
+    }
+    map_free(m);
+}
+
 int main(void) {
     srand((unsigned)time(NULL));
-
-    GameState gs;
-    gs.player = NULL;        /* ЛР5: персонаж не создаётся автоматически */
-    gs.day = START_DAY;
-    gs.hour = START_HOUR;
-
+    GameState gs = { NULL, START_DAY, START_HOUR };
     char item_names[MAX_ITEMS][MAX_NAME_LEN];
     load_item_names(item_names);
 
@@ -82,97 +151,77 @@ int main(void) {
         clear_input();
 
         switch ((enum MenuItem)choice) {
-            case MENU_EXIT:
-                printf("Выход.\n");
-                break;
-
+            case MENU_EXIT: printf("Выход.\n"); break;
             case MENU_CREATE_PLAYER:
-                /* Если персонаж уже есть — переспрашиваем и освобождаем старую память */
                 if (gs.player != NULL) {
                     int confirm = 0;
-                    if (!read_int("Персонаж уже есть. Удалить? (1-да,0-нет): ", 0, 1, &confirm)) break;
-                    if (!confirm) { printf("Отмена.\n"); break; }
+                    if (!read_int("Удалить старого? (1-да,0-нет): ", 0, 1, &confirm)) break;
+                    if (!confirm) break;
                     player_free(gs.player);
                     gs.player = NULL;
                 }
                 gs.player = player_create();
                 break;
-
             case MENU_CARD:
                 if (!require_player(gs.player)) break;
                 player_print_card(gs.player, gs.day, gs.hour, item_names);
                 break;
-
-            case MENU_CLOCK:
-                show_clock(gs.day, gs.hour);
+            case MENU_CLOCK: show_clock(gs.day, gs.hour); break;
+            case MENU_WAIT: {
+                if (!require_player(gs.player)) break;
+                int hours = 0;
+                if (!read_int("Часов (>=1): ", 1, 100000, &hours)) break;
+                int new_total = gs.day * 24 + gs.hour + hours;
+                int night_total = gs.day * 24 + NIGHT_HOUR;
+                if (gs.hour >= NIGHT_HOUR) night_total += 24;
+                if (new_total >= night_total) { printf("[!] Нельзя через 02:00.\n"); break; }
+                pass_time(&gs.day, &gs.hour, hours);
+                printf("Время: День %d, %02d:00\n", gs.day, gs.hour);
                 break;
-
-            case MENU_WAIT:
-                {
-                    /* ЛР5: ждать можно не дальше ближайших 02:00 */
-                    if (!require_player(gs.player)) break;
-                    int hours = 0;
-                    if (!read_int("Сколько часов ждать? (>=1): ", 1, 100000, &hours)) break;
-                    int new_total = gs.day * 24 + gs.hour + hours;
-                    int night_total = gs.day * 24 + NIGHT_HOUR;
-                    if (gs.hour >= NIGHT_HOUR) night_total += 24;
-                    if (new_total >= night_total) {
-                        printf("[!] Нельзя ждать через 02:00 — надо спать.\n");
-                        break;
-                    }
-                    pass_time(&gs.day, &gs.hour, hours);
-                    printf("Новое время: День %d, %02d:00\n", gs.day, gs.hour);
-                }
-                break;
-
+            }
             case MENU_REST:
                 if (!require_player(gs.player)) break;
                 player_rest(gs.player, &gs.day, &gs.hour);
                 break;
-
             case MENU_PUT_ITEM:
                 if (!require_player(gs.player)) break;
                 player_put_item(gs.player, item_names);
                 break;
-
             case MENU_DROP_ITEM:
                 if (!require_player(gs.player)) break;
                 player_drop_item(gs.player, item_names);
                 break;
-
             case MENU_SEARCH_HEAVY:
                 if (!require_player(gs.player)) break;
                 player_search_heavy(gs.player, item_names);
                 break;
-
             case MENU_FIND_BY_NAME:
                 if (!require_player(gs.player)) break;
                 player_find_by_name(gs.player, item_names);
                 break;
-
             case MENU_DIARY:
                 if (!require_player(gs.player)) break;
-                write_diary(gs.player->name, gs.day, gs.hour,
-                            gs.player->inventory, item_names);
+                write_diary(gs.player->name, gs.day, gs.hour, gs.player->inventory, item_names);
                 break;
-
-            case MENU_LOGS:
-                process_logs();
-                break;
-
+            case MENU_LOGS: process_logs(); break;
             case MENU_ADVENTURE:
-                /* Заглушка: реализация в коммите 3 */
                 if (!require_player(gs.player)) break;
-                printf("[!] Приключение появится в коммите 3.\n");
+                adventure(&gs, item_names);
                 break;
-
-            default:
-                printf("Неверный пункт.\n");
+            case MENU_SELL_MAPS:
+                if (!require_player(gs.player)) break;
+                if (gs.player->maps_drawn == 0) { printf("Нет карт.\n"); break; }
+                {
+                    int total = gs.player->maps_drawn * 25;
+                    gs.player->gold += total;
+                    printf("Продано карт: %d, +%d золота.\n", gs.player->maps_drawn, total);
+                    gs.player->maps_drawn = 0;
+                }
                 break;
+            default: printf("Неверный пункт.\n"); break;
         }
     } while (choice != MENU_EXIT);
 
-    /* Освобождение памяти при выходе (требование ЛР5) */
     if (gs.player) player_free(gs.player);
     return 0;
 }

@@ -1,33 +1,25 @@
 #ifndef BIOME_H
 #define BIOME_H
 
-/* ============================================================
- * МОДУЛЬ BIOME (ЛР5, вариант 6 «Картография и Биомы»)
- * Назначение: описание биомов, их влияние на генерацию и экономику.
- * ============================================================ */
-
-/* Тип биома этажа — enum (требование ЛР5: хотя бы одно перечисление) */
+/* Вариант 6: типы биомов */
 enum Biome {
-    BIOME_LIGHT_FOREST = 0,  /* Редколесье         */
-    BIOME_SWAMP,             /* Топь               */
-    BIOME_STONE_RUINS,       /* Каменные руины     */
+    BIOME_LIGHT_FOREST = 0,  /* Редколесье */
+    BIOME_SWAMP,             /* Топь */
+    BIOME_STONE_RUINS,       /* Каменные руины */
     BIOME_CRYSTAL_CAVE,      /* Кристальная пещера */
-    BIOME_COUNT              /* служебный: количество биомов */
+    BIOME_COUNT
 };
 
-/* Параметры биома: как он влияет на генерацию и экономику */
+/* Параметры биома */
 typedef struct {
-    const char *name;         /* Название биома (для печати) */
-    int   obstacle_pct_min;   /* Минимальный % препятствий при генерации */
-    int   obstacle_pct_max;   /* Максимальный % препятствий при генерации */
-    int   gold_multiplier;    /* Множитель золота за этаж (вариант 6) */
-    int   stamina_per_step;   /* Сколько стамины тратит шаг (вариант 6: Топь = 2) */
+    const char *name;
+    int   obstacle_pct_min;
+    int   obstacle_pct_max;
+    int   gold_multiplier;      /* множитель золота (Кристальная = 3) */
+    int   stamina_per_step;     /* стоимость шага (Топь = 2) */
 } BiomeParams;
 
-/* Получить параметры биома по enum (никогда не возвращает NULL) */
 const BiomeParams *biome_get_params(enum Biome b);
-
-/* Случайный биом для нового этажа */
 enum Biome biome_random(void);
 
-#endif
+#endif // BIOME_H
