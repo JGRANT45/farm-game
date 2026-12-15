@@ -24,10 +24,10 @@
 #define FILE_DIARY     "diary.txt"
 
 void clear_input(void);
-int read_int(const char *prompt, int min, int max, int *out);
-int read_word(const char *prompt, char *buf, int buf_size);
+int  read_int(const char *prompt, int min, int max, int *out);
+int  read_word(const char *prompt, char *buf, int buf_size);
 void load_item_names(char item_names[MAX_ITEMS][MAX_NAME_LEN]);
-int rnd(int min, int max);
+int  rnd(int min, int max);
 void show_clock(int day, int hour);
 void pass_time(int *day, int *hour, int hours);
 void process_logs(void);
@@ -35,4 +35,4 @@ void write_diary(const char *farmer_name, int day, int hour,
                  const int inv[INVENTORY_SIZE],
                  const char item_names[MAX_ITEMS][MAX_NAME_LEN]);
 
-#endif // UTILS_H
+#endif

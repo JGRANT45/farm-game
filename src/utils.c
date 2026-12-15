@@ -24,10 +24,7 @@ int read_int(const char *prompt, int min, int max, int *out) {
 
 int read_word(const char *prompt, char *buf, int buf_size) {
     printf("%s", prompt);
-    if (scanf("%31s", buf) != 1) {
-        clear_input();
-        return 0;
-    }
+    if (scanf("%31s", buf) != 1) { clear_input(); return 0; }
     clear_input();
     (void)buf_size;
     return 1;
@@ -37,11 +34,11 @@ void load_item_names(char item_names[MAX_ITEMS][MAX_NAME_LEN]) {
     FILE *f = fopen(FILE_ITEMS, "r");
     if (f == NULL) {
         printf("[!] Файл %s не найден. Использую стандартные названия.\n", FILE_ITEMS);
-        strcpy(item_names[0], "Пусто"); strcpy(item_names[1], "Дерево");
-        strcpy(item_names[2], "Камень"); strcpy(item_names[3], "Семена");
-        strcpy(item_names[4], "Железо"); strcpy(item_names[5], "Золото");
-        strcpy(item_names[6], "Яблоко"); strcpy(item_names[7], "Хлеб");
-        strcpy(item_names[8], "Вода"); strcpy(item_names[9], "Инструмент");
+        strcpy(item_names[0], "Пусто");   strcpy(item_names[1], "Дерево");
+        strcpy(item_names[2], "Камень");  strcpy(item_names[3], "Семена");
+        strcpy(item_names[4], "Железо");  strcpy(item_names[5], "Золото");
+        strcpy(item_names[6], "Яблоко");  strcpy(item_names[7], "Хлеб");
+        strcpy(item_names[8], "Вода");    strcpy(item_names[9], "Инструмент");
         return;
     }
     char line[MAX_LINE_LEN];
@@ -54,9 +51,8 @@ void load_item_names(char item_names[MAX_ITEMS][MAX_NAME_LEN]) {
         idx++;
     }
     fclose(f);
-    for (int i = idx; i < MAX_ITEMS; i++) {
+    for (int i = idx; i < MAX_ITEMS; i++)
         snprintf(item_names[i], MAX_NAME_LEN, "Предмет %d", i);
-    }
 }
 
 int rnd(int min, int max) {
@@ -69,10 +65,7 @@ void show_clock(int day, int hour) {
 
 void pass_time(int *day, int *hour, int hours) {
     *hour += hours;
-    while (*hour >= HOURS_IN_DAY) {
-        *hour -= HOURS_IN_DAY;
-        (*day)++;
-    }
+    while (*hour >= HOURS_IN_DAY) { *hour -= HOURS_IN_DAY; (*day)++; }
 }
 
 void process_logs(void) {
@@ -80,16 +73,13 @@ void process_logs(void) {
     if (in == NULL) { printf("[!] Нет файла %s\n", FILE_INPUT); return; }
     FILE *out = fopen(FILE_OUTPUT, "w");
     if (out == NULL) { fclose(in); return; }
-
     char line[MAX_LINE_LEN];
     int line_num = 0, c_info = 0, c_warn = 0, c_err = 0;
-
     while (fgets(line, sizeof(line), in)) {
         line_num++;
         line[strcspn(line, "\n")] = '\0';
-        if (strncmp(line, "[INFO]", 6) == 0) {
-            c_info++;
-        } else if (strncmp(line, "[WARN]", 6) == 0) {
+        if (strncmp(line, "[INFO]", 6) == 0) c_info++;
+        else if (strncmp(line, "[WARN]", 6) == 0) {
             c_warn++;
             fprintf(out, "Строка %d: %s\n", line_num, line + 6);
             printf("Строка %d: %s\n", line_num, line + 6);
@@ -110,9 +100,8 @@ void write_diary(const char *farmer_name, int day, int hour,
     if (f == NULL) { printf("[!] Не удалось открыть %s\n", FILE_DIARY); return; }
     fprintf(f, "=== Дневник: %s ===\n", farmer_name);
     fprintf(f, "Время: День %d, %02d:00\n", day, hour);
-    for (int i = 0; i < INVENTORY_SIZE; i++) {
+    for (int i = 0; i < INVENTORY_SIZE; i++)
         if (inv[i] != SLOT_EMPTY) fprintf(f, "  Слот %d: %s\n", i, item_names[inv[i]]);
-    }
     fprintf(f, "====================\n\n");
     fclose(f);
     printf("Сохранено в %s\n", FILE_DIARY);

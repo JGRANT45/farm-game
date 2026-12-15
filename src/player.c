@@ -11,10 +11,12 @@ struct Player *player_create(void) {
     if (scanf("%31s", p->name) != 1) strcpy(p->name, "Безымянный");
     clear_input();
 
-    p->max_hp = 100; p->hp = 100;
+    p->max_hp = 100;     p->hp = 100;
     p->max_stamina = 50; p->stamina = 50;
-    p->gold = 100; p->x = 0; p->y = 0;
-    p->profession = PROF_FARMER; p->maps_drawn = 0;
+    p->gold = 100;
+    p->x = 0; p->y = 0;
+    p->profession = PROF_FARMER;
+    p->gentle_streak = 0;
 
     int demo[INVENTORY_SIZE] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 };
     for (int i = 0; i < INVENTORY_SIZE; i++) p->inventory[i] = demo[i];
@@ -35,11 +37,11 @@ void player_print_card(const struct Player *p, int day, int hour,
     printf("\n===== Карточка: %s =====\n", p->name);
     printf("HP: %d/%d | Стамина: %d/%d | Золото: %d\n",
            p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold);
-    printf("Время: День %d, %02d:00\n", day, hour);
+    printf("Время: День %d, %02d:00 | Бережных этажей подряд: %d\n",
+           day, hour, p->gentle_streak);
     printf("Инвентарь:\n");
-    for (int i = 0; i < INVENTORY_SIZE; i++) {
+    for (int i = 0; i < INVENTORY_SIZE; i++)
         printf("  Слот %d: [%d] %s\n", i, p->inventory[i], item_names[p->inventory[i]]);
-    }
     printf("=========================\n");
 }
 
@@ -81,15 +83,13 @@ void player_find_by_name(const struct Player *p, const char item_names[MAX_ITEMS
     char name[MAX_NAME_LEN];
     if (!read_word("Название: ", name, sizeof(name))) return;
     int target_id = -1;
-    for (int i = 0; i < MAX_ITEMS; i++) {
+    for (int i = 0; i < MAX_ITEMS; i++)
         if (strcmp(item_names[i], name) == 0) { target_id = i; break; }
-    }
     if (target_id == -1) { printf("Не найдено.\n"); return; }
     printf("ID %d. Слоты: ", target_id);
     int found = 0;
-    for (int i = 0; i < INVENTORY_SIZE; i++) {
+    for (int i = 0; i < INVENTORY_SIZE; i++)
         if (p->inventory[i] == target_id) { printf("%d ", i); found = 1; }
-    }
     if (!found) printf("(нет)");
     printf("\n");
 }
@@ -99,7 +99,7 @@ void player_rest(struct Player *p, int *day, int *hour) {
     (*day)++; *hour = WAKE_HOUR;
     p->hp = p->max_hp;
     p->stamina = p->max_stamina;
-    printf("Отдых. День %d, %02d:00. Здоровье и стамина восстановлены.\n", *day, *hour);
+    printf("Отдых. День %d, %02d:00. HP и стамина восстановлены.\n", *day, *hour);
 }
 
 int player_can_adventure(const struct Player *p, int hour) {
@@ -109,7 +109,8 @@ int player_can_adventure(const struct Player *p, int hour) {
     return 1;
 }
 
-void player_print_hud(const struct Player *p, int floor_num, int hour) {
-    printf("HP: %d/%d | Стамина: %d/%d | Золото: %d | Этаж: %d | Время: %02d:00\n",
-           p->hp, p->max_hp, p->stamina, p->max_stamina, p->gold, floor_num, hour);
+void player_print_hud(const struct Player *p, int floor_num, int hour, int anger) {
+    printf("HP: %d/%d | Стамина: %d/%d | Золото: %d | Этаж: %d | Гнев: %d | Время: %02d:00\n",
+           p->hp, p->max_hp, p->stamina, p->max_stamina,
+           p->gold, floor_num, anger, hour);
 }
