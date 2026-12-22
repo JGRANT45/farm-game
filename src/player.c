@@ -21,12 +21,23 @@ struct Player *player_create(void) {
     int demo[INVENTORY_SIZE] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0 };
     for (int i = 0; i < INVENTORY_SIZE; i++) p->inventory[i] = demo[i];
 
+    stats_init(&p->stats);
     printf("Персонаж '%s' создан. Адрес: %p\n", p->name, (void *)p);
     return p;
 }
 
 void player_free(struct Player *p) {
     if (!p) return;
+    printf("\n===== ИТОГОВАЯ СТАТИСТИКА: %s =====\n", p->name);
+    printf("Шагов: %d | Ресурсов: %d | Кустов: %d | Монстров: %d\n",
+           p->stats.total_steps, p->stats.resources_gathered,
+           p->stats.bushes_eaten, p->stats.monsters_defeated);
+    printf("Макс. этаж: %d | Урон нанесён: %d | Урон получен: %d\n",
+           p->stats.max_floor, p->stats.max_damage_dealt,
+           p->stats.max_damage_taken);
+    printf("Рекорд этажа: %d сек | Всего в игре: %ld сек\n",
+           p->stats.min_floor_seconds, p->stats.total_play_seconds);
+    printf("=====================================\n");
     printf("Память структуры по адресу %p освобождена\n", (void *)p);
     free(p);
 }

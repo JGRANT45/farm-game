@@ -2,6 +2,7 @@
 #define PLAYER_H
 
 #include "utils.h"
+#include "stats.h"
 
 enum Profession {
     PROF_FARMER = 0,
@@ -10,7 +11,6 @@ enum Profession {
     PROF_SCOUT
 };
 
-/* Структура игрока (ЛР5, п.1) */
 struct Player {
     char name[MAX_NAME_LEN];
     int  hp;
@@ -21,7 +21,8 @@ struct Player {
     int  x, y;
     int  inventory[INVENTORY_SIZE];
     enum Profession profession;
-    int  gentle_streak;   /* сколько этажей подряд пройдено бережно */
+    int  gentle_streak;
+    Stats stats;
 };
 
 struct Player *player_create(void);
